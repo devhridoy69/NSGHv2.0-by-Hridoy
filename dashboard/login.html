@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>NSGH Admin Login</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="login-body">
+
+<div class="login-box">
+  <h2>NSGH Admin Login</h2>
+  <form id="loginForm">
+    <div class="form-group mb-3">
+      <input type="text" class="form-control" name="username" placeholder="Username" required>
+    </div>
+    <div class="form-group mb-3">
+      <input type="password" class="form-control" name="password" placeholder="Password" required>
+    </div>
+    <button class="btn btn-primary w-100" type="submit">Login</button>
+  </form>
+</div>
+
+<script>
+document.getElementById('loginForm').addEventListener('submit', async e=>{
+  e.preventDefault();
+  const form = e.target;
+  const username = form.username.value;
+  const password = form.password.value;
+
+  try{
+    const res = await fetch(window.NSGH_API_BASE + '/auth/login', {
+      method:'POST',
+      headers:{'Content-Type':'application/x-www-form-urlencoded'},
+      body: new URLSearchParams({username,password})
+    });
+    
+    if(!res.ok){ 
+      const text = await res.json();
+      alert('Login failed: '+ text.detail); 
+      console.error(text);
+      return; 
+    }
+    
+    // After successful login
+    const tokenData = await res.json();
+    const expiresAt = Math.floor(Date.now() / 1000) + tokenData.expires_in;
+    const accountResponse = await fetch(window.NSGH_API_BASE + '/auth/me', {
+      headers: { Authorization: 'Bearer ' + tokenData.access_token }
+    });
+    if (!accountResponse.ok) throw new Error('Unable to validate your account');
+    const account = await accountResponse.json();
+    if (account.role !== 'admin') {
+      sessionStorage.removeItem('token');
+      sessionStorage.removeItem('token_expiry');
+      alert('An admin account is required to access this dashboard.');
+      return;
+    }
+    sessionStorage.setItem('token', tokenData.access_token);
+    sessionStorage.setItem('token_expiry', expiresAt);
+    window.location.href='dashboard.html';
+    
+
+    
+  } catch(err){
+    console.error(err);
+    alert('Error connecting to server');
+  }
+});
+</script>
+<script src="../js/config.js"></script>
+
+</body>
+</html>
